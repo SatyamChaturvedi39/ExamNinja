@@ -7,15 +7,26 @@ logging.basicConfig(level=logging.DEBUG)
 
 
 app = create_app()
-socketio = SocketIO(app)
+socketio = SocketIO(app, cors_allowed_origins="*")
 
 @socketio.on('video_frame')
 def handle_video_frame(data):
-    if data:  # Ensure data is received
-        result = recognize_face(data)
-        emit('response', result)
+    """
+    Handle incoming webcam frames from the proctoring engine.
+    Runs InsightFace for face identity verification and returns:
+    - name: closest match from embeddings
+    - confidence: similarity score
+    - face_count: number of faces detected
+    """
+    if data:
+        try:
+            result = recognize_face(data)
+            emit('response', result)
+        except Exception as e:
+            logging.error(f"Face recognition error: {e}")
+            emit('response', {'name': None, 'confidence': None, 'face_count': 0, 'error': str(e)})
     else:
-        emit('response', {'error': 'No image data received'})
+        emit('response', {'name': None, 'confidence': None, 'face_count': 0, 'error': 'No image data received'})
 
 if __name__ == '__main__':
     socketio.run(app, host='0.0.0.0', port=5100, debug=True)
