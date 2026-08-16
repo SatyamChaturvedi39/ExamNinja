@@ -70,9 +70,11 @@
             <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-family: var(--font-body);">
               <p style="margin: 0; color: var(--text-secondary);">
                 <span>Your Answer:</span> 
-                <strong style="color: {% if q.is_correct %}var(--color-success){% else %}var(--color-danger){% endif %};">
-                  {{ q.chosen }}
-                </strong>
+                {% if q.is_correct %}
+                  <strong style="color: var(--color-success);">{{ q.chosen }}</strong>
+                {% else %}
+                  <strong style="color: var(--color-danger);">{{ q.chosen }}</strong>
+                {% endif %}
               </p>
               {% if not q.is_correct %}
               <p style="margin: 0; color: var(--text-muted);">

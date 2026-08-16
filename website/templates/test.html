@@ -96,7 +96,7 @@
         //            → Face identity verification (is this the right person?)
         // ================================================================
 
-        const EXAM_DURATION_MINUTES = {{ duration_minutes }};
+        const EXAM_DURATION_MINUTES = Number("{{ duration_minutes }}") || 15;
         const WARNING_THRESHOLD = 3;   // Show severe warning
         const BAN_THRESHOLD = 6;       // Auto-submit + ban
         const FACE_CHECK_INTERVAL = 3000; // Server-side face check interval (ms)
@@ -423,24 +423,6 @@
                 startEnforcer();
             }
         }, 300);
-
-        // DIAGNOSTIC: Log what element is intercepting clicks in fullscreen
-        document.addEventListener('pointerdown', function(e) {
-            if (!document.fullscreenElement) return;
-            const els = document.elementsFromPoint(e.clientX, e.clientY);
-            const chain = els.map(el => {
-                let desc = el.tagName;
-                if (el.id) desc += '#' + el.id;
-                if (el.className && typeof el.className === 'string') desc += '.' + el.className.split(' ').join('.');
-                return desc;
-            }).join(' > ');
-            console.log(`[FS-DEBUG] Click at (${e.clientX}, ${e.clientY}): ${chain}`);
-            fetch('/api/debug_log', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({message: `FS-CLICK at (${e.clientX}, ${e.clientY}): ${chain}`})
-            }).catch(() => {});
-        }, true);
 
         // ----------------------------------------------------------------
         // Server-side face recognition via WebSocket

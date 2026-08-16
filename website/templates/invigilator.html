@@ -85,7 +85,13 @@
                     <div class="modal-meta" style="margin-bottom: 25px; font-family:var(--font-heading); display:flex; gap:20px; font-size:14px; color:var(--text-secondary); border-bottom: 1px solid var(--border-glass); padding-bottom:12px;">
                         <span>Time Taken: <strong style="color:var(--color-gold);">{{ user.time_taken }}</strong></span>
                         <span>Score: <strong style="color:var(--color-gold);">{{ user.grade }}%</strong></span>
-                        <span>Violations: <strong style="color:{% if user.violation_count >= 3 %}var(--color-danger){% else %}var(--color-success){% endif %};">{{ user.violation_count }}</strong></span>
+                        <span>Violations: 
+                            {% if user.violation_count >= 3 %}
+                                <strong style="color: var(--color-danger);">{{ user.violation_count }}</strong>
+                            {% else %}
+                                <strong style="color: var(--color-success);">{{ user.violation_count }}</strong>
+                            {% endif %}
+                        </span>
                     </div>
                     
                     <div class="modal-review-list" style="display:flex; flex-direction:column; gap:16px; max-height:480px; overflow-y:auto; padding-right:8px;">
@@ -104,7 +110,12 @@
                                     </div>
                                     <div style="font-size:12.5px; display:flex; flex-direction:column; gap:6px;">
                                         <p style="margin:0; color:var(--text-secondary);">
-                                            <span>Chosen Option:</span> <strong style="color:{% if q.is_correct %}var(--color-success){% else %}var(--color-danger){% endif %};">{{ q.chosen }}</strong>
+                                            <span>Chosen Option:</span> 
+                                            {% if q.is_correct %}
+                                                <strong style="color: var(--color-success);">{{ q.chosen }}</strong>
+                                            {% else %}
+                                                <strong style="color: var(--color-danger);">{{ q.chosen }}</strong>
+                                            {% endif %}
                                         </p>
                                         {% if not q.is_correct %}
                                         <p style="margin:0; color:var(--text-muted);">

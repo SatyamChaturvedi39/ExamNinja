@@ -145,20 +145,6 @@ def log_violation():
     return jsonify({'status': 'recorded', 'type': violation_type})
 
 
-@views.route('/api/debug_log', methods=['POST'])
-def debug_log():
-    """Temporary telemetry endpoint to capture live browser events."""
-    data = request.get_json(silent=True)
-    if data:
-        message = data.get('message', '')
-        try:
-            with open('debug.log', 'a', encoding='utf-8') as f:
-                f.write(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {message}\n")
-        except Exception as e:
-            print("Failed to write to debug.log:", e)
-    return jsonify({'status': 'ok'})
-
-
 # -----------------------------------------------------------------------
 # Invigilator dashboard (teacher only)
 # -----------------------------------------------------------------------

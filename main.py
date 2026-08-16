@@ -3,7 +3,10 @@ from flask_socketio import SocketIO, emit
 from website.recognition import recognize_face
 import logging
 
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
+logging.getLogger('pymongo').setLevel(logging.WARNING)
+logging.getLogger('engineio').setLevel(logging.WARNING)
+logging.getLogger('socketio').setLevel(logging.WARNING)
 
 
 app = create_app()
