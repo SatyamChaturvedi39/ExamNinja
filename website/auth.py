@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app
-from .models import find_user_by_reg, is_user_banned, check_password, has_taken_test, ban_user, can_attempt_test, clear_violations
+from .models import find_user_by_reg, is_user_banned, check_password, has_taken_test, ban_user, can_attempt_test, clear_violations, add_user
 
 auth = Blueprint('auth', __name__)
 
@@ -13,16 +13,18 @@ def login():
 
         user = find_user_by_reg(regno)
         if not user:
-            flash('Registration number not found.', 'error')
+            flash('Registration number not found. Please register first if you are a new student.', 'error')
             return redirect(url_for('auth.login'))
 
-        if not check_password(regno, password):
+        canonical_regno = user['register_number']
+
+        if not check_password(canonical_regno, password):
             flash('Incorrect password.', 'error')
             return redirect(url_for('auth.login'))
 
         # Teacher flow — role stored in DB, no hardcoded list
         if user.get('role') == 'teacher':
-            session['regno'] = regno
+            session['regno'] = canonical_regno
             session['role'] = 'teacher'
             return redirect(url_for('teacher.dashboard'))
 
@@ -31,7 +33,7 @@ def login():
             flash('Please enter a test code.', 'error')
             return redirect(url_for('auth.login'))
 
-        banned, ban_timer = is_user_banned(regno)
+        banned, ban_timer = is_user_banned(canonical_regno)
         if banned:
             flash(f'You are banned until {ban_timer.strftime("%I:%M %p")}.', 'warning')
             return redirect(url_for('auth.login'))
@@ -41,19 +43,54 @@ def login():
             flash('Invalid test code.', 'error')
             return redirect(url_for('auth.login'))
 
-        if not can_attempt_test(regno, test_code, question_set.get('max_attempts', 1)):
+        if not can_attempt_test(canonical_regno, test_code, question_set.get('max_attempts', 1)):
             flash('You have already taken this test.', 'warning')
             return redirect(url_for('auth.login'))
 
-        clear_violations(regno, test_code)
+        clear_violations(canonical_regno, test_code)
 
-        session['regno'] = regno
+        session['regno'] = canonical_regno
         session['test_code'] = test_code
         session['test_in_progress'] = True
         session['role'] = 'student'
         return redirect(url_for('views.rules'))
 
     return render_template('login.html')
+
+
+@auth.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        regno = request.form.get('regno', '').strip()
+        password = request.form.get('pw', '')
+        confirm_password = request.form.get('cpw', '')
+
+        # Basic validations
+        if not name or not regno or not password or not confirm_password:
+            flash('Please fill in all fields.', 'error')
+            return render_template('register.html', name=name, regno=regno)
+
+        if len(password) < 4:
+            flash('Password must be at least 4 characters long.', 'error')
+            return render_template('register.html', name=name, regno=regno)
+
+        if password != confirm_password:
+            flash('Passwords do not match. Please try again.', 'error')
+            return render_template('register.html', name=name, regno=regno)
+
+        # Check if already registered
+        existing_user = find_user_by_reg(regno)
+        if existing_user:
+            flash(f'Register number "{regno}" is already registered. Please sign in.', 'warning')
+            return redirect(url_for('auth.login'))
+
+        # Register new student account
+        add_user(regno, password, name=name)
+        flash('Account registered successfully! Please sign in with your credentials.', 'success')
+        return redirect(url_for('auth.login'))
+
+    return render_template('register.html')
 
 
 @auth.route('/logout')

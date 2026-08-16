@@ -5,7 +5,6 @@ import pickle
 import numpy as np
 import cv2
 from flask import Blueprint, request, jsonify, session
-from sklearn.metrics.pairwise import cosine_similarity
 
 recognition = Blueprint('recognition', __name__)
 
@@ -16,6 +15,25 @@ _detector = None
 _embeddings = None
 _names = None
 _temp_embeddings = {}  # Thread-safe global store: regno -> face embedding numpy array
+
+
+def compute_cosine_similarity(a, b):
+    """
+    Pure NumPy Cosine Similarity calculation.
+    Avoids heavy SciPy / Fortran LAPACK DLL loads that fail on Windows memory paging.
+    Formula: (A . B^T) / (||A|| * ||B||)
+    """
+    a = np.asarray(a, dtype=np.float32)
+    b = np.asarray(b, dtype=np.float32)
+    if a.ndim == 1:
+        a = a.reshape(1, -1)
+    if b.ndim == 1:
+        b = b.reshape(1, -1)
+    norm_a = np.linalg.norm(a, axis=1, keepdims=True)
+    norm_b = np.linalg.norm(b, axis=1, keepdims=True)
+    norm_a[norm_a == 0] = 1e-10
+    norm_b[norm_b == 0] = 1e-10
+    return np.dot(a / norm_a, (b / norm_b).T)
 
 
 def _load_model():
@@ -39,8 +57,8 @@ def _load_model():
         _embeddings, _names = pickle.load(f)
     print(f"Loaded embeddings shape: {_embeddings.shape}, names: {_names}")
 
-    _detector = FaceAnalysis(name='buffalo_s')
-    _detector.prepare(ctx_id=-1)
+    _detector = FaceAnalysis(name='buffalo_s', allowed_modules=['detection', 'recognition'])
+    _detector.prepare(ctx_id=-1, det_size=(640, 640))
 
 
 def register_temp_face(regno, image_data):
@@ -58,6 +76,12 @@ def register_temp_face(regno, image_data):
 
     if img is None:
         return False, "Failed to decode camera snapshot."
+
+    # Keep image dimensions compact to prevent memory spikes
+    h, w = img.shape[:2]
+    if max(h, w) > 480:
+        scale = 480.0 / max(h, w)
+        img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
 
     try:
         faces = _detector.get(img)
@@ -97,6 +121,12 @@ def recognize_face(image_data):
     if img is None:
         return {'name': None, 'confidence': None, 'face_count': 0}
 
+    # Keep image dimensions compact to prevent memory spikes
+    h, w = img.shape[:2]
+    if max(h, w) > 480:
+        scale = 480.0 / max(h, w)
+        img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+
     faces = _detector.get(img)
     face_count = len(faces) if faces else 0
 
@@ -114,7 +144,7 @@ def recognize_face(image_data):
         # 1-to-1 verification against dynamically registered face
         if regno and regno in _temp_embeddings:
             registered_emb = _temp_embeddings[regno]
-            similarity = cosine_similarity(embedding, registered_emb)[0][0]
+            similarity = float(compute_cosine_similarity(embedding, registered_emb)[0][0])
             
             # Match threshold (InsightFace cosine similarity is highly precise)
             is_match = similarity >= 0.45
@@ -126,9 +156,9 @@ def recognize_face(image_data):
             }
         else:
             # Fallback to database general matching
-            similarities = cosine_similarity(embedding, _embeddings)
-            idx = np.argmax(similarities)
-            confidence = similarities[0][idx]
+            similarities = compute_cosine_similarity(embedding, _embeddings)
+            idx = int(np.argmax(similarities))
+            confidence = float(similarities[0][idx])
             return {
                 'name': _names[idx],
                 'confidence': f'{confidence:.2f}',
@@ -150,12 +180,18 @@ def register_temp_face_endpoint():
         return jsonify({'success': False, 'message': 'No webcam image data received.'}), 400
 
     image_data = data['image_data']
-    success, message = register_temp_face(regno, image_data)
-    
-    return jsonify({
-        'success': success,
-        'message': message
-    })
+    try:
+        success, message = register_temp_face(regno, image_data)
+        return jsonify({
+            'success': success,
+            'message': message
+        })
+    except Exception as e:
+        print(f"Error in register_temp_face: {e}")
+        return jsonify({
+            'success': False,
+            'message': f"Server error: {str(e)}"
+        }), 200
 
 
 @recognition.route('/recognize', methods=['POST'])

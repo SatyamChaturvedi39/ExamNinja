@@ -85,15 +85,15 @@
             const acceptBtn = document.getElementById('acceptBtn');
             const statusText = document.getElementById('cameraStatus');
 
-            // Set up context and draw current frame
+            // Set up context and draw current frame (downsampled for low memory usage)
             const ctx = canvas.getContext('2d');
-            canvas.width = video.videoWidth || 640;
-            canvas.height = video.videoHeight || 480;
+            canvas.width = 480;
+            canvas.height = 360;
             
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            ctx.drawImage(video, 0, 0, 480, 360);
             
-            // Convert to base64 JPEG
-            const base64Image = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+            // Convert to lightweight base64 JPEG
+            const base64Image = canvas.toDataURL('image/jpeg', 0.70).split(',')[1];
 
             // Disable buttons and show processing state
             registerBtn.disabled = true;

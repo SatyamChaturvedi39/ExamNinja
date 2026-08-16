@@ -3,9 +3,10 @@ from flask import current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 
 
-def add_user(register_number, password):
+def add_user(register_number, password, name=""):
     current_app.mongo.db.user.insert_one({
         "register_number": register_number,
+        "name": name.strip(),
         "password": generate_password_hash(password),
         "role": "student",
         "banned": False,
@@ -27,8 +28,14 @@ def add_teacher(register_number, password):
     })
 
 
+import re
+
 def find_user_by_reg(register_number):
-    return current_app.mongo.db.user.find_one({"register_number": register_number})
+    if not register_number:
+        return None
+    reg = str(register_number).strip()
+    escaped = re.escape(reg)
+    return current_app.mongo.db.user.find_one({"register_number": {"$regex": f"^{escaped}$", "$options": "i"}})
 
 
 def ban_user(register_number, duration_minutes=5):
